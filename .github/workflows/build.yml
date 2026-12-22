@@ -28,7 +28,7 @@ jobs:
       - name: Setup arduino-cli
         uses: arduino/setup-arduino-cli@v2
         with:
-          version: latest
+          version: "1.1.1"
 
       - name: Configure arduino-cli and install ESP32 core
         run: |
