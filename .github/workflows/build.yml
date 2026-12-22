@@ -40,7 +40,7 @@ jobs:
       - name: Install libraries
         run: |
           arduino-cli lib update-index
-          arduino-cli lib install "ESP32 BLE Keyboard"
+          arduino-cli lib install --git-url https://github.com/T-vK/ESP32-BLE-Keyboard.git
           arduino-cli lib install "NimBLE-Arduino@1.4.3"
 
       - name: Compile sketch
