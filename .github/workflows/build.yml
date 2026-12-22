@@ -1,8 +1,8 @@
-name: Build ESP32 firmware
+name: Build AlvinAndEmie
 
 on:
   push:
-    branches: [main, master]
+    branches: [ main ]
     paths:
       - "AlvinAndEmie/**"
       - ".github/workflows/build.yml"
@@ -14,55 +14,62 @@ on:
 
 env:
   SKETCH_DIR: AlvinAndEmie
-  # ESP32-C3 Super Mini
+  SKETCH_FILE: AlvinAndEmie/AlvinAndEmie.ino
   FQBN: esp32:esp32:esp32c3
-  ESP32_CORE: "esp32:esp32@3.0.7"
+  ESP32_CORE_VERSION: "3.0.7"
+  NIMBLE_LIB_VERSION: "1.4.3"
+  # Hindi nakikita ng arduino-cli ang "ESP32 BLE Keyboard" sa library index,
+  # kaya direkta itong kinukuha sa GitHub.
+  BLE_KEYBOARD_REPO: "https://github.com/T-vK/ESP32-BLE-Keyboard.git"
 
 jobs:
-  build:
+  compile:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup arduino-cli
+      - name: Setup Arduino CLI
         uses: arduino/setup-arduino-cli@v2
         with:
           version: "1.1.1"
 
-      - name: Configure arduino-cli and install ESP32 core
+      - name: Configure Arduino CLI
         run: |
           arduino-cli config init --overwrite
           arduino-cli config set board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          # Kailangan para sa --git-url install
+          arduino-cli config set library.enable_unsafe_install true
+
+      - name: Update indexes
+        run: |
           arduino-cli core update-index
-          arduino-cli core install "$ESP32_CORE"
+          arduino-cli lib update-index
+
+      - name: Install ESP32 core
+        run: arduino-cli core install esp32:esp32@${{ env.ESP32_CORE_VERSION }}
 
       - name: Install libraries
         run: |
-          arduino-cli lib update-index
-          arduino-cli lib install --git-url https://github.com/T-vK/ESP32-BLE-Keyboard.git
-          arduino-cli lib install "NimBLE-Arduino@1.4.3"
+          arduino-cli lib install --git-url "${{ env.BLE_KEYBOARD_REPO }}"
+          arduino-cli lib install "NimBLE-Arduino@${{ env.NIMBLE_LIB_VERSION }}"
 
       - name: Compile sketch
         run: |
           arduino-cli compile \
-            --fqbn "$FQBN" \
+            --fqbn ${{ env.FQBN }} \
             --build-property "build.extra_flags=-DUSE_NIMBLE" \
             --output-dir build \
             --warnings default \
-            "$SKETCH_DIR"
+            ${{ env.SKETCH_DIR }}
 
-      - name: Rename output binary
-        run: |
-          mkdir -p dist
-          cp build/${SKETCH_DIR}.ino.bin dist/${SKETCH_DIR}.bin
-          cp build/${SKETCH_DIR}.ino.bootloader.bin dist/ 2>/dev/null || true
-          cp build/${SKETCH_DIR}.ino.partitions.bin dist/ 2>/dev/null || true
-
-      - name: Upload firmware
+      - name: Upload firmware artifact
         uses: actions/upload-artifact@v4
         with:
-          name: firmware-${{ github.sha }}
-          path: dist/
+          name: AlvinAndEmie-firmware
+          path: |
+            build/*.bin
+            build/*.elf
           if-no-files-found: error
+          retention-days: 30
           
